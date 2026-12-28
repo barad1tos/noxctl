@@ -156,8 +156,8 @@ func TestBearcliSemaphore_CtxCancel(t *testing.T) {
 			// semaphore send.
 			synctest.Wait()
 			select {
-			case <-blockedDone:
-				t.Fatal("blocked acquire returned before cancellation — slot was somehow free")
+			case earlyErr := <-blockedDone:
+				t.Fatalf("blocked acquire returned before cancellation: %v", earlyErr)
 			default:
 			}
 

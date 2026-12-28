@@ -447,7 +447,7 @@ func TestAutoTagTick_NoTelemetry(t *testing.T) {
 		opts := autoTagOptsFor(t, 100*time.Millisecond, engine.AllFeaturesOn())
 		run := startDaemonRun(t, fake, opts, nil)
 		// Advance through ~4 fast-pass ticks, then cancel + drain before reading.
-		run.WaitFor(450 * time.Millisecond)
+		run.WaitFor(t, 450*time.Millisecond)
 
 		if got := countTelemetryLines(run.Buf); got != 0 {
 			t.Errorf("telemetry line count across fast-pass ticks = %d, want 0 (ticks must not emit a regen cycle line)\nlog:\n%s",
@@ -488,7 +488,7 @@ func TestCycleOnce_EmitsTelemetry(t *testing.T) {
 		}
 		time.Sleep(300 * time.Millisecond)
 		cancel()
-		<-errCh
+		requireDaemonCanceled(t, <-errCh)
 
 		if got := countTelemetryLines(buf); got != 1 {
 			t.Errorf("telemetry line count after one real cycle = %d, want exactly 1 (cycleOnce → engine.Apply emits once)\nlog:\n%s",

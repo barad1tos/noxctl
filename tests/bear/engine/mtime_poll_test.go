@@ -239,10 +239,11 @@ func startPollDaemonRun(
 	return &pollDaemonRun{Daemon: d, Watcher: fw, Buf: buf, cancel: cancel, errCh: errCh}
 }
 
-func (r *pollDaemonRun) WaitFor(dur time.Duration) {
+func (r *pollDaemonRun) WaitFor(t *testing.T, dur time.Duration) {
+	t.Helper()
 	time.Sleep(dur)
 	r.cancel()
-	<-r.errCh
+	requireDaemonCanceled(t, <-r.errCh)
 }
 
 // TestDaemonPoll_StatAndTrigger asserts: a poll-detected mtime change
@@ -260,7 +261,7 @@ func TestDaemonPoll_StatAndTrigger(t *testing.T) {
 		// (debounce armed); a subsequent quietTimer fire would invoke
 		// cycleOnce. 500ms of virtual time covers all three timers
 		// (poll 100ms x N + debounce 50ms) generously.
-		run.WaitFor(500 * time.Millisecond)
+		run.WaitFor(t, 500*time.Millisecond)
 
 		if got := stat.calls.Load(); got < 2 {
 			t.Errorf("fakeStat.calls = %d, want >= 2 (at least one initial-record + one change-detect)", got)
@@ -279,7 +280,7 @@ func TestDaemonPoll_ZeroDisables(t *testing.T) {
 		// 5 virtual seconds is enough that a 1s ticker would have fired
 		// 5 times. With MtimePollInterval=0 the nil-channel idiom keeps
 		// `case <-pollTick:` unreachable and the poll loop never runs.
-		run.WaitFor(5 * time.Second)
+		run.WaitFor(t, 5*time.Second)
 
 		if got := stat.calls.Load(); got != 0 {
 			t.Errorf("fakeStat.calls = %d, want 0 (MtimePollInterval=0 must not start a ticker)", got)
@@ -332,7 +333,7 @@ func TestDaemonPoll_SelfWriteGate(t *testing.T) {
 		run := startPollDaemonRun(t, opts, nil)
 
 		// 7s covers all 6 poll ticks plus cycle 2's debounce settle.
-		run.WaitFor(7 * time.Second)
+		run.WaitFor(t, 7*time.Second)
 
 		if got := countCycles(run.Buf); got != 2 {
 			t.Errorf("cycle count = %d, want 2 (cycle 1 from tick 1;"+
@@ -361,7 +362,7 @@ func TestDaemonPoll_MtimeNoiseWithoutTokenChangeSkipsCycle(t *testing.T) {
 		}
 		run := startPollDaemonRun(t, opts, nil)
 
-		run.WaitFor(7 * time.Second)
+		run.WaitFor(t, 7*time.Second)
 
 		if got := countCycles(run.Buf); got != 1 {
 			t.Errorf("cycle count = %d, want 1 (mtime-only noise must not trigger cycle 2)\nlog:\n%s",
@@ -393,7 +394,7 @@ func TestDaemonPoll_TokenChangeAfterGateTriggersCycle(t *testing.T) {
 		}
 		run := startPollDaemonRun(t, opts, nil)
 
-		run.WaitFor(7 * time.Second)
+		run.WaitFor(t, 7*time.Second)
 
 		if got := countCycles(run.Buf); got != 2 {
 			t.Errorf("cycle count = %d, want 2 (token change after gate must trigger cycle 2)\nlog:\n%s",
@@ -425,7 +426,7 @@ func TestDaemonPoll_TokenReadFailureRetriesSameMtime(t *testing.T) {
 		}
 		run := startPollDaemonRun(t, opts, nil)
 
-		run.WaitFor(7 * time.Second)
+		run.WaitFor(t, 7*time.Second)
 
 		if got := countCycles(run.Buf); got != 2 {
 			t.Errorf("cycle count = %d, want 2 (failed token read must not consume the mtime advance)\nlog:\n%s",
@@ -453,7 +454,7 @@ func TestDaemonPoll_GatedTokenChangeRetriesAfterGate(t *testing.T) {
 		}
 		run := startPollDaemonRun(t, opts, nil)
 
-		run.WaitFor(7 * time.Second)
+		run.WaitFor(t, 7*time.Second)
 
 		if got := countCycles(run.Buf); got != 2 {
 			t.Errorf("cycle count = %d, want 2 (gated token change must stay pending until the gate closes)\nlog:\n%s",
@@ -477,7 +478,7 @@ func TestDaemonPoll_FailedCycleRetriesSameToken(t *testing.T) {
 			return bearcli.ContextWithBackend(ctx, failingApplyBackend{})
 		})
 
-		run.WaitFor(7 * time.Second)
+		run.WaitFor(t, 7*time.Second)
 
 		if got := countCycles(run.Buf); got != 2 {
 			t.Errorf("cycle count = %d, want 2 (failed apply must leave the pending DB token retryable)\nlog:\n%s",
@@ -521,7 +522,7 @@ func TestDaemonPoll_DebounceReset(t *testing.T) {
 
 		// 1 second of virtual time covers FSEvent (T=0) + 2 poll-ticks
 		// (T=100, T=200) + the final debounce settle (T=400) + slack.
-		run.WaitFor(1 * time.Second)
+		run.WaitFor(t, 1*time.Second)
 
 		if got := countCycles(run.Buf); got != 1 {
 			t.Errorf("cycle count = %d, want 1 (FSEvent + 2 poll ticks should all reset the SAME quietTimer)\nlog:\n%s",
@@ -562,7 +563,7 @@ func TestDaemonPoll_PendingTokenChangeResetsActiveBurst(t *testing.T) {
 		}
 		time.Sleep(150 * time.Millisecond)
 		run.cancel()
-		<-run.errCh
+		requireDaemonCanceled(t, <-run.errCh)
 
 		if got := cycles.Load(); got != 1 {
 			t.Errorf("cycle count after debounce settle = %d, want 1\nlog:\n%s", got, run.Buf.String())
@@ -591,7 +592,7 @@ func TestDaemonPoll_SelfWriteGateDoesNotSlideOnSuppressedEvents(t *testing.T) {
 		time.Sleep(4500 * time.Millisecond)
 		run.Watcher.events <- fsnotify.Event{Op: fsnotify.Write, Name: dbPath}
 
-		run.WaitFor(1 * time.Second)
+		run.WaitFor(t, 1*time.Second)
 
 		if got := countCycles(run.Buf); got != 2 {
 			t.Errorf("cycle count = %d, want 2 (suppressed mtime must not extend self-write gate)\nlog:\n%s",
@@ -640,7 +641,7 @@ func TestDaemonPoll_CycleEndResetBaseline(t *testing.T) {
 
 		// 1.5s = 7 poll ticks + plenty of debounce headroom. If the
 		// baseline reset is broken (storm), cycle count will be 7+.
-		run.WaitFor(1500 * time.Millisecond)
+		run.WaitFor(t, 1500*time.Millisecond)
 
 		if got := countCycles(run.Buf); got != 1 {
 			t.Errorf("cycle count = %d, want 1 (cycle 1 should reset baseline;"+
