@@ -258,13 +258,12 @@ func startDaemonRun(t *testing.T, fake *fakeAutoTagBackend, opts engine.DaemonOp
 	return &daemonRun{Daemon: d, Buf: buf, cancel: cancel, errCh: errCh}
 }
 
-// WaitFor advances virtual time by `dur`, then cancels ctx and waits
-// for the daemon goroutine to return. Idempotent under repeated
-// cancel (context.WithCancel allows it).
-func (r *daemonRun) WaitFor(dur time.Duration) {
+// WaitFor advances virtual time, cancels the daemon and verifies its exit once.
+func (r *daemonRun) WaitFor(t *testing.T, dur time.Duration) {
+	t.Helper()
 	time.Sleep(dur)
 	r.cancel()
-	<-r.errCh
+	requireDaemonCanceled(t, <-r.errCh)
 }
 
 // TestDaemonAutoTagPoll_TickFires asserts: a fast-pass tick invokes
@@ -282,7 +281,7 @@ func TestDaemonAutoTagPoll_TickFires(t *testing.T) {
 		}
 		opts := autoTagOptsFor(t, 100*time.Millisecond, engine.AllFeaturesOn())
 		run := startDaemonRun(t, fake, opts, nil)
-		run.WaitFor(500 * time.Millisecond)
+		run.WaitFor(t, 500*time.Millisecond)
 		buf := run.Buf
 
 		if got := fake.CountKind("overwrite"); got != 1 {
@@ -306,7 +305,7 @@ func TestDaemonAutoTagPoll_IdleMtimeSkipsBearcli(t *testing.T) {
 		opts := autoTagOptsFor(t, 100*time.Millisecond, engine.AllFeaturesOn())
 		opts.StatFn = func(string) (os.FileInfo, error) { return fakeFileInfo{mt: idleMtime}, nil }
 		run := startDaemonRun(t, fake, opts, nil)
-		run.WaitFor(500 * time.Millisecond)
+		run.WaitFor(t, 500*time.Millisecond)
 
 		if got := fake.TotalCalls(); got != 0 {
 			t.Errorf("backend calls while DB mtime is idle = %d, want 0\nlog:\n%s", got, run.Buf.String())
@@ -329,7 +328,7 @@ func TestDaemonAutoTagPoll_MtimeNoiseWithoutTokenChangeSkipsBearcli(t *testing.T
 			return "stable", nil
 		}
 		run := startDaemonRun(t, fake, opts, nil)
-		run.WaitFor(500 * time.Millisecond)
+		run.WaitFor(t, 500*time.Millisecond)
 
 		if got := fake.TotalCalls(); got != 0 {
 			t.Errorf("backend calls while only DB mtime changes = %d, want 0\nlog:\n%s", got, run.Buf.String())
@@ -343,7 +342,7 @@ func TestDaemonAutoTagPoll_FastPassFailureRetriesSameToken(t *testing.T) {
 		fake.FailNextList()
 		opts := autoTagOptsFor(t, 100*time.Millisecond, engine.AllFeaturesOn())
 		run := startDaemonRun(t, fake, opts, nil)
-		run.WaitFor(350 * time.Millisecond)
+		run.WaitFor(t, 350*time.Millisecond)
 
 		if got := fake.CountKind("list"); got != 8 {
 			t.Errorf("list call count = %d, want 8 (failed tick + one successful retry, then pending clears)\nlog:\n%s",
@@ -367,7 +366,7 @@ func TestDaemonAutoTagPoll_PerNoteFailureRetriesSameToken(t *testing.T) {
 		}
 		opts := autoTagOptsFor(t, 100*time.Millisecond, engine.AllFeaturesOn())
 		run := startDaemonRun(t, fake, opts, nil)
-		run.WaitFor(350 * time.Millisecond)
+		run.WaitFor(t, 350*time.Millisecond)
 
 		if got := fake.CountKind("overwrite"); got != 2 {
 			t.Errorf("overwrite count = %d, want 2 (failed write + one successful retry, then pending clears)\nlog:\n%s",
@@ -393,7 +392,7 @@ func TestDaemonAutoTagPoll_MixedWriteFailureRetriesFailedNote(t *testing.T) {
 		}
 		opts := autoTagOptsFor(t, 100*time.Millisecond, engine.AllFeaturesOn())
 		run := startDaemonRun(t, fake, opts, nil)
-		run.WaitFor(450 * time.Millisecond)
+		run.WaitFor(t, 450*time.Millisecond)
 
 		if got := fake.CountKind("overwrite"); got != 3 {
 			t.Errorf("overwrite count = %d, want 3 (failed note must retry after sibling write succeeds)\nlog:\n%s",
@@ -427,7 +426,7 @@ func TestDaemonAutoTagPoll_FollowUpApplyFailureRetriesCycle(t *testing.T) {
 		}
 		opts := autoTagOptsFor(t, 100*time.Millisecond, engine.Features{AutoTagDefault: true})
 		run := startDaemonRun(t, fake, opts, nil)
-		run.WaitFor(350 * time.Millisecond)
+		run.WaitFor(t, 350*time.Millisecond)
 
 		if cycles := countCycles(run.Buf); cycles != 2 {
 			t.Errorf("cycle count = %d, want 2 (failed follow-up apply must retry before baseline commit)\nlog:\n%s",
@@ -466,7 +465,7 @@ func TestDaemonAutoTagPoll_PreservesReadOnlyDBEvents(t *testing.T) {
 
 		time.Sleep(500 * time.Millisecond)
 		cancel()
-		<-errCh
+		requireDaemonCanceled(t, <-errCh)
 
 		if listN := fake.CountKind("list"); listN < 1 {
 			t.Fatalf("list call count = %d, want >= 1", listN)
@@ -499,7 +498,7 @@ func TestDaemonAutoTagPoll_SkipsWhileBurstActive(t *testing.T) {
 		}
 		time.Sleep(150 * time.Millisecond)
 		cancel()
-		<-errCh
+		requireDaemonCanceled(t, <-errCh)
 
 		if got := fake.TotalCalls(); got != 0 {
 			t.Errorf("backend calls while burstActive=true = %d, want 0 (full apply is already pending)\nlog:\n%s",
@@ -537,7 +536,7 @@ func TestDaemonAutoTagPoll_SkippedWhenRegenInProgress(t *testing.T) {
 
 		// Clear the flag; next tick must fire normally.
 		run.Daemon.SetRegenInProgressForTest(false)
-		run.WaitFor(200 * time.Millisecond)
+		run.WaitFor(t, 200*time.Millisecond)
 
 		if listN := fake.CountKind("list"); listN < 1 {
 			t.Errorf("list count after clearing regenInProgress = %d, want >= 1 "+
@@ -559,7 +558,7 @@ func TestDaemonAutoTagPoll_FeatureToggleRespected(t *testing.T) {
 			feats.AutoTagDefault = false // OFF — only foreign-tag escape should run
 			opts := autoTagOptsFor(t, 100*time.Millisecond, feats)
 			run := startDaemonRun(t, fake, opts, nil)
-			run.WaitFor(300 * time.Millisecond)
+			run.WaitFor(t, 300*time.Millisecond)
 			buf := run.Buf
 
 			if stamps := countAutoTagStamps(buf); stamps != 0 {
@@ -581,7 +580,7 @@ func TestDaemonAutoTagPoll_FeatureToggleRespected(t *testing.T) {
 			feats.ForeignTagEscape = false // OFF — only daily-default should run
 			opts := autoTagOptsFor(t, 100*time.Millisecond, feats)
 			run := startDaemonRun(t, fake, opts, nil)
-			run.WaitFor(300 * time.Millisecond)
+			run.WaitFor(t, 300*time.Millisecond)
 			buf := run.Buf
 
 			if escapes := countForeignEscapes(buf); escapes != 0 {
@@ -604,7 +603,7 @@ func TestDaemonAutoTagPoll_Disabled(t *testing.T) {
 		fake := newFakeAutoTagBackend(untaggedListPayload(t))
 		opts := autoTagOptsFor(t, 0, engine.AllFeaturesOn()) // AutoTagPollInterval == 0 → disabled
 		run := startDaemonRun(t, fake, opts, nil)
-		run.WaitFor(5 * time.Second) // far longer than the default 2s ticker would fire
+		run.WaitFor(t, 5*time.Second) // far longer than the default 2s ticker would fire
 
 		if got := fake.TotalCalls(); got != 0 {
 			t.Errorf("backend total calls = %d, want 0 (AutoTagPollInterval=0 must disable fast-pass entirely)\nlog:\n%s",
@@ -684,7 +683,7 @@ func TestDaemonAutoTagPoll_FourPassesInOrder(t *testing.T) {
 		// virtual time advances past exactly one fire at the 200ms mark.
 		opts := fourPassDaemonOpts(t, engine.AllFeaturesOn())
 		run := startDaemonRun(t, fake, opts, nil)
-		run.WaitFor(300 * time.Millisecond) // one virtual tick at 200ms
+		run.WaitFor(t, 300*time.Millisecond) // one virtual tick at 200ms
 		buf := run.Buf
 
 		if got := fake.CountKind("list"); got != 4 {
@@ -725,7 +724,7 @@ func TestDaemonAutoTagPoll_DailyDefaultTagEmptyGate(t *testing.T) {
 		// to assert the empty-tag silent-disable contract directly.
 		opts.DailyDefaultTag = ""
 		run := startDaemonRun(t, fake, opts, nil)
-		run.WaitFor(300 * time.Millisecond) // one virtual tick at 200ms
+		run.WaitFor(t, 300*time.Millisecond) // one virtual tick at 200ms
 		buf := run.Buf
 
 		if got := fake.CountKind("list"); got != 3 {
@@ -756,7 +755,7 @@ func TestDaemonAutoTagPoll_DomainBootstrapFlagOff(t *testing.T) {
 		feats.DomainBootstrap = false
 		opts := fourPassDaemonOpts(t, feats)
 		run := startDaemonRun(t, fake, opts, nil)
-		run.WaitFor(300 * time.Millisecond) // one virtual tick at 200ms
+		run.WaitFor(t, 300*time.Millisecond) // one virtual tick at 200ms
 		buf := run.Buf
 
 		if got := fake.CountKind("list"); got != 3 {

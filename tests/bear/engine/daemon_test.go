@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"os"
 	"path/filepath"
@@ -93,6 +94,13 @@ func newTestDaemonOpts(t *testing.T) engine.DaemonOpts {
 	}
 }
 
+func requireDaemonCanceled(t *testing.T, err error) {
+	t.Helper()
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Daemon.Run returned %v, want context.Canceled", err)
+	}
+}
+
 func TestDaemon_GracefulShutdown(t *testing.T) {
 	opts := newTestDaemonOpts(t)
 	fw := newFakeWatcher()
@@ -104,9 +112,7 @@ func TestDaemon_GracefulShutdown(t *testing.T) {
 	cancel()
 	select {
 	case err := <-done:
-		if err == nil || !strings.Contains(err.Error(), "context canceled") {
-			t.Errorf("expected context canceled error, got %v", err)
-		}
+		requireDaemonCanceled(t, err)
 	case <-time.After(10 * time.Second):
 		t.Fatalf("daemon did not shut down within bearcli.Timeout (10s)")
 	}
@@ -141,7 +147,7 @@ func TestDaemon_SentinelYieldsCycle(t *testing.T) {
 	// Wait for debounce + cycleOnce to fire and yield.
 	time.Sleep(opts.DebouncePause + 200*time.Millisecond)
 	cancel()
-	<-done
+	requireDaemonCanceled(t, <-done)
 
 	if !strings.Contains(logBuf.String(), "apply-pending sentinel present") {
 		t.Errorf("expected sentinel-skip log line; got: %s", logBuf.String())
@@ -166,7 +172,7 @@ func TestDaemon_NonDBEventIgnored(t *testing.T) {
 	}
 	time.Sleep(opts.DebouncePause + 100*time.Millisecond)
 	cancel()
-	<-done
+	requireDaemonCanceled(t, <-done)
 
 	// state.json may not exist at all; if it does, InProgress must be clear.
 	if verb := inProgressVerb(t, opts.StatePath); verb != "" {
@@ -192,7 +198,7 @@ func TestDaemon_FakeCycleProducesStateWrite(t *testing.T) {
 	}
 	time.Sleep(opts.DebouncePause + 300*time.Millisecond)
 	cancel()
-	<-done
+	requireDaemonCanceled(t, <-done)
 
 	if _, statErr := os.Stat(opts.StatePath); statErr != nil {
 		t.Errorf("expected state.json after cycle; got %v", statErr)
@@ -249,5 +255,5 @@ pollLoop:
 		t.Errorf("cycle did not complete within deadline")
 	}
 	cancel()
-	<-done
+	requireDaemonCanceled(t, <-done)
 }
