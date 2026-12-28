@@ -16,7 +16,9 @@ repos:
     rev: v6.0.0
     hooks:
       - id: trailing-whitespace
+        stage_fixed: true
       - id: end-of-file-fixer
+        stage_fixed: true
       - id: check-yaml
       - id: check-json
       - id: check-added-large-files
@@ -44,6 +46,7 @@ repos:
   - repo: local
     hooks:
       - id: gofmt
+        stage_fixed: true
         name: gofmt
         entry: gofmt -l -w
         language: system
