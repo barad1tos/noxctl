@@ -23,7 +23,7 @@ cleanup() {
     set +e
     git restore --staged --worktree -- "$FIXTURE" 2>/dev/null
     rm -f "$FIXTURE"
- # Reset any half-finished commit on the smoke branch and switch back.
+    # Reset any half-finished commit on the smoke branch and switch back.
     if [[ "$(git rev-parse --abbrev-ref HEAD)" == "$SMOKE_BRANCH" ]]; then
         git reset --hard HEAD >/dev/null 2>&1
         git checkout "$ORIG_BRANCH" >/dev/null 2>&1
@@ -35,7 +35,7 @@ trap cleanup EXIT
 
 git checkout -b "$SMOKE_BRANCH" >/dev/null 2>&1
 
-cat > "$FIXTURE" <<'EOF'
+cat >"$FIXTURE" <<'EOF'
 package bear
 
 // Deliberate go vet failure: type mismatch in return.

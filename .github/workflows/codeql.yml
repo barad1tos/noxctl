@@ -4,14 +4,14 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - '**/*.md'
-      - 'LICENSE'
-      - '.gitignore'
-      - '.pre-commit-config.yaml'
+      - "**/*.md"
+      - "LICENSE"
+      - ".gitignore"
+      - ".pre-commit-config.yaml"
   pull_request:
     branches: [main]
   schedule:
-    - cron: '37 4 * * 1'
+    - cron: "37 4 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -44,7 +44,7 @@ jobs:
       - if: matrix.language == 'go'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6.0.0
         with:
-          go-version: '1.27.1'
+          go-version: "1.27.1"
           cache: true
 
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
@@ -54,4 +54,4 @@ jobs:
 
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
-          category: '/language:${{ matrix.language }}'
+          category: "/language:${{ matrix.language }}"

@@ -46,47 +46,47 @@ echo
 # ---------------- Tier 1: hermetic ----------------
 
 run_step() {
-  printf "→ %-32s " "$1"
-  shift
-  if "$@" >"$STEP_LOG" 2>&1; then
-    echo "PASS"
-  else
-    rc=$?
-    echo "FAIL"
-    echo "--- last 30 lines ---"
-    tail -30 "$STEP_LOG"
-    return "$rc"
-  fi
+    printf "→ %-32s " "$1"
+    shift
+    if "$@" >"$STEP_LOG" 2>&1; then
+        echo "PASS"
+    else
+        rc=$?
+        echo "FAIL"
+        echo "--- last 30 lines ---"
+        tail -30 "$STEP_LOG"
+        return "$rc"
+    fi
 }
 
 # check_gofmt returns non-zero (with diagnostic) when any file would
 # be reformatted. Hoisted to a function so the outer shell doesn't
 # need `bash -c '…'` quoting gymnastics that confuse ShellCheck.
 check_gofmt() {
-  local unformatted
-  unformatted=$(gofmt -l .)
-  if [ -n "$unformatted" ]; then
-    echo "$unformatted"
-    return 1
-  fi
+    local unformatted
+    unformatted=$(gofmt -l .)
+    if [ -n "$unformatted" ]; then
+        echo "$unformatted"
+        return 1
+    fi
 }
 
 echo "Tier 1: hermetic"
-run_step "go build"      go build ./...
-run_step "go vet"        go vet ./...
-run_step "gofmt -l"      check_gofmt
+run_step "go build" go build ./...
+run_step "go vet" go vet ./...
+run_step "gofmt -l" check_gofmt
 run_step "golangci-lint" golangci-lint run
-run_step "go test"       go test -p=1 -race -count=1 ./...
+run_step "go test" go test -p=1 -race -count=1 ./...
 run_step "noxctl validate" go run ./cmd/noxctl validate "$CONFIG"
 
 # ---------------- Tier 2: vault-bound ----------------
 
 if [ -n "${SHIP_GATE_HERMETIC_ONLY:-}" ]; then
-  echo
-  echo "Tier 2 skipped (SHIP_GATE_HERMETIC_ONLY set)."
-  echo
-  echo "✓ ship-gate: PASS (hermetic only)"
-  exit 0
+    echo
+    echo "Tier 2 skipped (SHIP_GATE_HERMETIC_ONLY set)."
+    echo
+    echo "✓ ship-gate: PASS (hermetic only)"
+    exit 0
 fi
 
 echo
