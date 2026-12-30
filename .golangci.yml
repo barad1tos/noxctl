@@ -176,6 +176,6 @@ linters:
 formatters:
   enable:
     - gofmt # canonical formatting
-    # Stricter gofmt with one field per line in multiline composite literals.
+    # Applies stricter formatting rules than gofmt.
     - gofumpt
     - goimports # import grouping
