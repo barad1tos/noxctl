@@ -4,10 +4,10 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - '**/*.md'
-      - 'LICENSE'
-      - '.gitignore'
-      - '.pre-commit-config.yaml'
+      - "**/*.md"
+      - "LICENSE"
+      - ".gitignore"
+      - ".pre-commit-config.yaml"
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GO_VERSION: '1.27.1'
+  GO_VERSION: "1.27.1"
 
 jobs:
   # ── Tier 1: Fast file-level checks (no toolchain, seconds) ──
@@ -39,15 +39,15 @@ jobs:
             || { echo "::error::Trailing whitespace found"; exit 1; }
       - name: Validate YAML
         run: |
-          find . -name '*.yml' -o -name '*.yaml' | while read f; do
-            python3 -c "import yaml; yaml.safe_load(open('$f'))" \
-              || { echo "::error::Invalid YAML: $f"; exit 1; }
+          find . \( -name '*.yml' -o -name '*.yaml' \) -print0 | while IFS= read -r -d '' file; do
+            python3 -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1]))' "$file" \
+              || { echo "::error::Invalid YAML: $file"; exit 1; }
           done
       - name: Validate JSON
         run: |
-          find . -name '*.json' -not -path './tests/bear/testdata/*' | while read f; do
-            python3 -c "import json; json.load(open('$f'))" \
-              || { echo "::error::Invalid JSON: $f"; exit 1; }
+          find . -name '*.json' -not -path './tests/bear/testdata/*' -print0 | while IFS= read -r -d '' file; do
+            python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$file" \
+              || { echo "::error::Invalid JSON: $file"; exit 1; }
           done
       - name: Check for large files (>500KB)
         run: |

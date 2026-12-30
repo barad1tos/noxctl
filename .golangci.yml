@@ -15,69 +15,69 @@ run:
 linters:
   default: none
   enable:
- # Correctness
-    - errcheck     # unchecked errors
-    - govet        # built-in vet checks
-    - ineffassign  # unused assignments
-    - staticcheck  # extensive static analysis
-    - unused       # unused identifiers
- # Style / consistency
-    - misspell     # English spelling typos
-    - unconvert    # redundant type conversions
- # Complexity (matches Sonar thresholds)
-    - gocognit     # cognitive complexity per function
-    - gocyclo      # cyclomatic complexity
-    - dupl         # duplicate code blocks
-    - lll          # line length
- # Naming / style
-    - revive       # general golint-style naming + style
- # Dead code
-    - unparam      # unused function parameters
- # Go ≥1.24 idiom upgrades (slices.Contains, strings.{SplitSeq,FieldsSeq,Cut}, …).
- # Replaces former forbidigo entry; production Cyrillic identifier/string-literal
- # checks now live in tests/bear/xcallback_regex_test.go and run through go test.
+    # Correctness
+    - errcheck # unchecked errors
+    - govet # built-in vet checks
+    - ineffassign # unused assignments
+    - staticcheck # extensive static analysis
+    - unused # unused identifiers
+    # Style / consistency
+    - misspell # English spelling typos
+    - unconvert # redundant type conversions
+    # Complexity (matches Sonar thresholds)
+    - gocognit # cognitive complexity per function
+    - gocyclo # cyclomatic complexity
+    - dupl # duplicate code blocks
+    - lll # line length
+    # Naming / style
+    - revive # general golint-style naming + style
+    # Dead code
+    - unparam # unused function parameters
+    # Go ≥1.24 idiom upgrades (slices.Contains, strings.{SplitSeq,FieldsSeq,Cut}, …).
+    # Replaces former forbidigo entry; production Cyrillic identifier/string-literal
+    # checks now live in tests/bear/xcallback_regex_test.go and run through go test.
     - modernize
 
   settings:
     govet:
- # Built-in `shadow` analyzer is opt-in. Enable it so accidental
- # `if err:= …` shadows of an outer `err` (or any other binding) get
- # flagged at the same time as the rest of vet. `strict: true` makes
- # the analyzer flag ALL shadows, not just the conservative subset
- # the default mode catches — matches gopls IDE behavior so editor
- # warnings and CI lint agree.
+      # Built-in `shadow` analyzer is opt-in. Enable it so accidental
+      # `if err:= …` shadows of an outer `err` (or any other binding) get
+      # flagged at the same time as the rest of vet. `strict: true` makes
+      # the analyzer flag ALL shadows, not just the conservative subset
+      # the default mode catches — matches gopls IDE behavior so editor
+      # warnings and CI lint agree.
       enable:
         - shadow
       settings:
         shadow:
           strict: true
     gocognit:
- # Sonar's default is 15 — match it so IDE warnings agree with CLI.
+      # Sonar's default is 15 — match it so IDE warnings agree with CLI.
       min-complexity: 15
     gocyclo:
       min-complexity: 15
     dupl:
- # Tokens, not lines. Tuned by bisection after extracting every real
- # duplication into bear/domain/factory.go (NewFlatTableDomain,
- # NewFlatListDomain, NewHubRoutedDomain) and domain.SortTitles helper.
- # Bisect map after refactor:
- # threshold ≤ 20 → 9 findings, all genuine Go idioms (error
- # wrapping `if err != nil { return fmt.Errorf }`,
- # wikilink shape check, callback signature
- # mirror between struct field and function impl)
- # threshold ≥ 30 → 0 findings
- # 30 is the lowest viable threshold. Lower values flag language-
- # natural patterns whose extraction would hurt readability. Re-run
- # bisection after any structural change before relaxing.
+      # Tokens, not lines. Tuned by bisection after extracting every real
+      # duplication into bear/domain/factory.go (NewFlatTableDomain,
+      # NewFlatListDomain, NewHubRoutedDomain) and domain.SortTitles helper.
+      # Bisect map after refactor:
+      # threshold ≤ 20 → 9 findings, all genuine Go idioms (error
+      # wrapping `if err != nil { return fmt.Errorf }`,
+      # wikilink shape check, callback signature
+      # mirror between struct field and function impl)
+      # threshold ≥ 30 → 0 findings
+      # 30 is the lowest viable threshold. Lower values flag language-
+      # natural patterns whose extraction would hurt readability. Re-run
+      # bisection after any structural change before relaxing.
       threshold: 30
     lll:
- # 120 lines up with the Go community baseline (gofumpt's default,
- # most public Go codebases sit at 100-120). The previous 150 ceiling
- # let composite literals stay glued onto one line — gofmt only
- # vertical-izes a struct literal when fields don't fit, so a slack
- # lll budget produced unreadable horizontal walls. Pair this with
- # the gofumpt formatter below to keep keyed multi-line struct
- # literals consistent across the codebase.
+      # 120 lines up with the Go community baseline (gofumpt's default,
+      # most public Go codebases sit at 100-120). The previous 150 ceiling
+      # let composite literals stay glued onto one line — gofmt only
+      # vertical-izes a struct literal when fields don't fit, so a slack
+      # lll budget produced unreadable horizontal walls. Pair this with
+      # the gofumpt formatter below to keep keyed multi-line struct
+      # literals consistent across the codebase.
       line-length: 120
       tab-width: 4
     misspell:
@@ -126,14 +126,14 @@ linters:
         - name: unreachable-code
 
   exclusions:
- # Don't apply default preset exclusions — the noise filter hides genuine
- # warnings. Explicit rules below cover the legitimate exemptions.
+    # Don't apply default preset exclusions — the noise filter hides genuine
+    # warnings. Explicit rules below cover the legitimate exemptions.
     generated: lax
     presets:
       - common-false-positives
     rules:
- # Migration scripts under /tmp are one-shot; they live outside the module.
-      - path: 'tmp/'
+      # Migration scripts under /tmp are one-shot; they live outside the module.
+      - path: "tmp/"
         linters:
           - errcheck
           - govet
@@ -148,26 +148,26 @@ linters:
           - lll
           - revive
           - unparam
- # Tests get a relaxed line-length budget: assertion error messages
- # carry full debug context (counts, expected vs got, log excerpts)
- # and Bear-callback URL fixtures legitimately reach ~140 chars.
- # Production code stays under 120; tests are exempt because the
- # readability win is the inverse — wrapping long Errorf strings
- # buries the diagnostic detail.
+      # Tests get a relaxed line-length budget: assertion error messages
+      # carry full debug context (counts, expected vs got, log excerpts)
+      # and Bear-callback URL fixtures legitimately reach ~140 chars.
+      # Production code stays under 120; tests are exempt because the
+      # readability win is the inverse — wrapping long Errorf strings
+      # buries the diagnostic detail.
       - path: '_test\.go$'
         linters:
           - lll
- # Test files exempt from dupl: table-driven cases, fixture
- # constructors, and assertion blocks legitimately repeat similar
- # struct literals across scenarios. Extracting a helper for every
- # ≥50-token repetition hides the test intent behind indirection.
- # Production code stays bound to the threshold; tests do not.
+      # Test files exempt from dupl: table-driven cases, fixture
+      # constructors, and assertion blocks legitimately repeat similar
+      # struct literals across scenarios. Extracting a helper for every
+      # ≥50-token repetition hides the test intent behind indirection.
+      # Production code stays bound to the threshold; tests do not.
       - path: '_test\.go$'
         linters:
           - dupl
- # Test files exempt from complexity gates: scenario tests often read
- # clearest as one complete flow with setup, action, and assertions.
- # Production code stays bound to gocognit/gocyclo ≤15.
+      # Test files exempt from complexity gates: scenario tests often read
+      # clearest as one complete flow with setup, action, and assertions.
+      # Production code stays bound to gocognit/gocyclo ≤15.
       - path: '_test\.go$'
         linters:
           - gocognit
@@ -175,9 +175,7 @@ linters:
 
 formatters:
   enable:
-    - gofmt      # canonical formatting
-    - gofumpt    # stricter gofmt — forces one-field-per-line on
-                 # multi-line composite literals (kills horizontal
-                 # struct-literal walls) and a handful of other
-                 # tightenings that gofmt leaves to taste.
-    - goimports  # import grouping
+    - gofmt # canonical formatting
+    # Applies stricter formatting rules than gofmt.
+    - gofumpt
+    - goimports # import grouping

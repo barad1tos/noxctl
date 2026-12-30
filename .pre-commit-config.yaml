@@ -22,10 +22,10 @@ repos:
       - id: check-yaml
       - id: check-json
       - id: check-added-large-files
-        args: ['--maxkb=500']
+        args: ["--maxkb=500"]
       - id: check-merge-conflict
       - id: no-commit-to-branch
-        args: ['--branch', 'main']
+        args: ["--branch", "main"]
         # Fire on both pre-commit AND commit-msg stages so cherry-picks,
         # reverts, and amends on main are caught — not just plain commit.
         stages: [pre-commit, commit-msg]
@@ -36,7 +36,7 @@ repos:
     rev: v1.22.0
     hooks:
       - id: zizmor
-        args: ['--min-severity', 'medium']
+        args: ["--min-severity", "medium"]
 
   # Local Go-specific hooks. Order is intentional: gofmt first (cheap,
   # fixes noise that would otherwise drown the slower checks), then go vet
