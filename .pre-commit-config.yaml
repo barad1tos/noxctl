@@ -1,15 +1,12 @@
 # Pre-commit hooks for noxctl / regen-watchd.
 #
-# Layout: generic file-level checks first, then local language-specific
-# gates. To install:
-#
-#     pre-commit install
-#     pre-commit install --hook-type commit-msg
-#
-# Hooks expected on PATH: `gofmt`, `go`, `golangci-lint`. The Go-specific
+# Use the shared prek installation with pre-commit and commit-msg enabled.
+# Required on PATH: `gofmt`, `go`, `golangci-lint` and `shellcheck`. The Go-specific
 # stages run as `language: system` so they pick up the user's local Go
 # toolchain rather than locking to a pre-commit-managed version — keeps
 # tooling drift in one place (Go's own version manager).
+
+minimum_prek_version: "0.6.2"
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -83,3 +80,59 @@ repos:
         language: system
         pass_filenames: false
         types: [go]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e
+    hooks:
+      - id: gitleaks
+        groups: [base]
+
+  - repo: local
+    hooks:
+      - id: prettier-yaml
+        name: Format YAML with Prettier
+        entry: prettier
+        args:
+          [
+            --write,
+            --parser,
+            yaml,
+            --print-width,
+            "80",
+            --no-config,
+            --no-editorconfig,
+          ]
+        language: node
+        additional_dependencies: [prettier@3.10.3]
+        types: [file, yaml]
+        stage_fixed: true
+        groups: [yaml]
+      - id: shellcheck
+        name: ShellCheck
+        entry: shellcheck
+        language: system
+        types: [shell]
+        exclude_types: [zsh]
+        groups: [shell]
+
+  - repo: https://github.com/adrienverge/yamllint
+    rev: cba56bcde1fdd01c1deb3f945e69764c291a6530
+    hooks:
+      - id: yamllint
+        args: [--strict]
+        groups: [yaml]
+
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: f610ff2b04f2e83e576ee003a985cff981e338fe
+    hooks:
+      - id: shfmt
+        args: [--write, --indent=4, --case-indent]
+        stage_fixed: true
+        groups: [shell]
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca
+    hooks:
+      - id: actionlint
+        entry: bash -ec 'shellcheck --version && exec actionlint "$@"' --
+        groups: [github-actions]
